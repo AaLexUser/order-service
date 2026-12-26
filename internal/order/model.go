@@ -32,9 +32,9 @@ func IsValidTransition(from, to Status) bool {
 }
 
 type Item struct {
-	Name     string `json:"name"`
-	Quantity int    `json:"quantity"`
-	Price    int64  `json:"price"`
+	Name     string `json:"name" example:"Keyboard"`
+	Quantity int    `json:"quantity" example:"2" minimum:"1"`
+	Price    int64  `json:"price" example:"150000" minimum:"1"`
 }
 
 type StatusChange struct {
@@ -43,18 +43,20 @@ type StatusChange struct {
 }
 
 type Order struct {
-	ID         int64          `json:"id"`
-	Items      []Item         `json:"items"`
-	TotalPrice int64          `json:"total_price"`
-	Status     Status         `json:"status"`
-	CreatedAt  time.Time      `json:"created_at"`
-	History    []StatusChange `json:"-"`
+	ID             int64          `json:"id" example:"1"`
+	Items          []Item         `json:"items"`
+	TotalPrice     int64          `json:"total_price" example:"300000"`
+	Status         Status         `json:"status"`
+	CreatedAt      time.Time      `json:"created_at"`
+	History        []StatusChange `json:"-"`
+	IdempotencyKey string         `json:"-"`
 }
 
 type CreateOrderInput struct {
-	Items []Item `json:"items"`
+	Items          []Item `json:"items"`
+	IdempotencyKey string `json:"-"`
 }
 
 type UpdateStatusInput struct {
-	Status Status `json:"status"`
+	Status Status `json:"status" example:"processing"`
 }

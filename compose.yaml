@@ -1,0 +1,118 @@
+name: order-service
+
+# All images are built from the same Dockerfile, so the build cache makes them identical.
+x-app: &app
+  build: .
+  restart: unless-stopped
+  # Longer than SHUTDOWN_TIMEOUT, so Docker does not kill a service that is still finishing requests.
+  stop_grace_period: 20s
+
+x-app-environment: &app-environment
+  DB_MAX_CONNS: ${DB_MAX_CONNS:-10}
+  DB_CONNECT_TIMEOUT: ${DB_CONNECT_TIMEOUT:-5s}
+  DB_MAX_CONN_LIFETIME: ${DB_MAX_CONN_LIFETIME:-30m}
+  DB_MAX_CONN_IDLE_TIME: ${DB_MAX_CONN_IDLE_TIME:-5m}
+  REQUEST_TIMEOUT: ${REQUEST_TIMEOUT:-5s}
+  SHUTDOWN_TIMEOUT: ${SHUTDOWN_TIMEOUT:-10s}
+
+x-migrate: &migrate
+  build: .
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?copy .env.example to .env}
+      POSTGRES_DB: orders
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./deploy/create-databases.sql:/docker-entrypoint-initdb.d/create-databases.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "app", "-d", "orders"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  migrate-orders:
+    <<: *migrate
+    command: ["/app/migrate", "-service", "orders", "up"]
+    environment:
+      DATABASE_URL: postgres://app:${POSTGRES_PASSWORD}@postgres:5432/orders?sslmode=disable
+
+  migrate-catalog:
+    <<: *migrate
+    command: ["/app/migrate", "-service", "catalog", "up"]
+    environment:
+      DATABASE_URL: postgres://app:${POSTGRES_PASSWORD}@postgres:5432/catalog?sslmode=disable
+
+  migrate-cart:
+    <<: *migrate
+    command: ["/app/migrate", "-service", "cart", "up"]
+    environment:
+      DATABASE_URL: postgres://app:${POSTGRES_PASSWORD}@postgres:5432/cart?sslmode=disable
+
+  migrate-gateway:
+    <<: *migrate
+    command: ["/app/migrate", "-service", "gateway", "up"]
+    environment:
+      DATABASE_URL: postgres://app:${POSTGRES_PASSWORD}@postgres:5432/gateway?sslmode=disable
+
+  api:
+    <<: *app
+    command: ["/app/api"]
+    environment:
+      <<: *app-environment
+      DATABASE_URL: postgres://app:${POSTGRES_PASSWORD}@postgres:5432/orders?sslmode=disable
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      migrate-orders:
+        condition: service_completed_successfully
+
+  catalog:
+    <<: *app
+    command: ["/app/catalog"]
+    environment:
+      <<: *app-environment
+      DATABASE_URL: postgres://app:${POSTGRES_PASSWORD}@postgres:5432/catalog?sslmode=disable
+    depends_on:
+      migrate-catalog:
+        condition: service_completed_successfully
+
+  cart:
+    <<: *app
+    command: ["/app/cart"]
+    environment:
+      <<: *app-environment
+      DATABASE_URL: postgres://app:${POSTGRES_PASSWORD}@postgres:5432/cart?sslmode=disable
+      CATALOG_GRPC_ADDR: catalog:9091
+      ORDER_GRPC_ADDR: api:9090
+    depends_on:
+      migrate-cart:
+        condition: service_completed_successfully
+
+  gateway:
+    <<: *app
+    command: ["/app/gateway"]
+    environment:
+      <<: *app-environment
+      DATABASE_URL: postgres://app:${POSTGRES_PASSWORD}@postgres:5432/gateway?sslmode=disable
+      CATALOG_GRPC_ADDR: catalog:9091
+      CART_GRPC_ADDR: cart:9092
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      JWT_TTL: ${JWT_TTL:-1h}
+    ports:
+      - "127.0.0.1:8081:8081"
+    depends_on:
+      migrate-gateway:
+        condition: service_completed_successfully
+
+volumes:
+  postgres-data:

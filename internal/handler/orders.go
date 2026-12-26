@@ -1,13 +1,11 @@
 package handler
 
 import (
-	"encoding/json"
 	"errors"
-	"io"
-	"log/slog"
 	"net/http"
 	"strconv"
 
+	"example.com/order-service/internal/httpx"
 	"example.com/order-service/internal/order"
 	"github.com/go-chi/chi/v5"
 )
@@ -19,16 +17,13 @@ import (
 // @Produce json
 // @Param request body order.CreateOrderInput true "Order creation payload"
 // @Success 201 {object} order.Order
-// @Failure 400 {object} ErrorResponse
-// @Failure 500 {object} ErrorResponse
+// @Failure 400 {object} httpx.ErrorResponse
+// @Failure 500 {object} httpx.ErrorResponse
+// @Failure 504 {object} httpx.ErrorResponse
 // @Router /api/v1/orders [post]
 func (h *Handler) createOrder(w http.ResponseWriter, r *http.Request) {
 	var input order.CreateOrderInput
-	if err := decodeJSON(r, &input); err != nil {
-		writeJSON(w, http.StatusBadRequest, ErrorResponse{
-			Error: "invalid request body",
-			Code:  "INVALID_JSON",
-		})
+	if !httpx.DecodeJSON(w, r, &input) {
 		return
 	}
 
@@ -38,7 +33,7 @@ func (h *Handler) createOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, http.StatusCreated, created)
+	httpx.WriteJSON(w, http.StatusCreated, created)
 }
 
 // @Summary List all orders
@@ -46,7 +41,8 @@ func (h *Handler) createOrder(w http.ResponseWriter, r *http.Request) {
 // @Tags orders
 // @Produce json
 // @Success 200 {array} order.Order
-// @Failure 500 {object} ErrorResponse
+// @Failure 500 {object} httpx.ErrorResponse
+// @Failure 504 {object} httpx.ErrorResponse
 // @Router /api/v1/orders [get]
 func (h *Handler) listOrders(w http.ResponseWriter, r *http.Request) {
 	orders, err := h.service.List(r.Context())
@@ -54,11 +50,8 @@ func (h *Handler) listOrders(w http.ResponseWriter, r *http.Request) {
 		h.writeServiceError(w, r, err)
 		return
 	}
-	if orders == nil {
-		orders = []order.Order{}
-	}
 
-	writeJSON(w, http.StatusOK, orders)
+	httpx.WriteJSON(w, http.StatusOK, orders)
 }
 
 // @Summary Get an order by ID
@@ -67,17 +60,14 @@ func (h *Handler) listOrders(w http.ResponseWriter, r *http.Request) {
 // @Produce json
 // @Param id path int true "Order ID"
 // @Success 200 {object} order.Order
-// @Failure 400 {object} ErrorResponse
-// @Failure 404 {object} ErrorResponse
-// @Failure 500 {object} ErrorResponse
+// @Failure 400 {object} httpx.ErrorResponse
+// @Failure 404 {object} httpx.ErrorResponse
+// @Failure 500 {object} httpx.ErrorResponse
+// @Failure 504 {object} httpx.ErrorResponse
 // @Router /api/v1/orders/{id} [get]
 func (h *Handler) getOrder(w http.ResponseWriter, r *http.Request) {
-	id, err := parseOrderID(r)
-	if err != nil {
-		writeJSON(w, http.StatusBadRequest, ErrorResponse{
-			Error: "invalid order id",
-			Code:  "INVALID_ORDER_ID",
-		})
+	id, ok := parseOrderID(w, r)
+	if !ok {
 		return
 	}
 
@@ -87,7 +77,7 @@ func (h *Handler) getOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, http.StatusOK, found)
+	httpx.WriteJSON(w, http.StatusOK, found)
 }
 
 // @Summary Update order status
@@ -98,27 +88,20 @@ func (h *Handler) getOrder(w http.ResponseWriter, r *http.Request) {
 // @Param id path int true "Order ID"
 // @Param request body order.UpdateStatusInput true "Target status payload"
 // @Success 200 {object} order.Order
-// @Failure 400 {object} ErrorResponse
-// @Failure 404 {object} ErrorResponse
-// @Failure 409 {object} ErrorResponse
-// @Failure 500 {object} ErrorResponse
+// @Failure 400 {object} httpx.ErrorResponse
+// @Failure 404 {object} httpx.ErrorResponse
+// @Failure 409 {object} httpx.ErrorResponse
+// @Failure 500 {object} httpx.ErrorResponse
+// @Failure 504 {object} httpx.ErrorResponse
 // @Router /api/v1/orders/{id}/status [patch]
 func (h *Handler) updateOrderStatus(w http.ResponseWriter, r *http.Request) {
-	id, err := parseOrderID(r)
-	if err != nil {
-		writeJSON(w, http.StatusBadRequest, ErrorResponse{
-			Error: "invalid order id",
-			Code:  "INVALID_ORDER_ID",
-		})
+	id, ok := parseOrderID(w, r)
+	if !ok {
 		return
 	}
 
 	var input order.UpdateStatusInput
-	if err := decodeJSON(r, &input); err != nil {
-		writeJSON(w, http.StatusBadRequest, ErrorResponse{
-			Error: "invalid request body",
-			Code:  "INVALID_JSON",
-		})
+	if !httpx.DecodeJSON(w, r, &input) {
 		return
 	}
 
@@ -128,7 +111,7 @@ func (h *Handler) updateOrderStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, http.StatusOK, updated)
+	httpx.WriteJSON(w, http.StatusOK, updated)
 }
 
 // @Summary Get order status history
@@ -137,17 +120,14 @@ func (h *Handler) updateOrderStatus(w http.ResponseWriter, r *http.Request) {
 // @Produce json
 // @Param id path int true "Order ID"
 // @Success 200 {array} order.StatusChange
-// @Failure 400 {object} ErrorResponse
-// @Failure 404 {object} ErrorResponse
-// @Failure 500 {object} ErrorResponse
+// @Failure 400 {object} httpx.ErrorResponse
+// @Failure 404 {object} httpx.ErrorResponse
+// @Failure 500 {object} httpx.ErrorResponse
+// @Failure 504 {object} httpx.ErrorResponse
 // @Router /api/v1/orders/{id}/history [get]
 func (h *Handler) getOrderHistory(w http.ResponseWriter, r *http.Request) {
-	id, err := parseOrderID(r)
-	if err != nil {
-		writeJSON(w, http.StatusBadRequest, ErrorResponse{
-			Error: "invalid order id",
-			Code:  "INVALID_ORDER_ID",
-		})
+	id, ok := parseOrderID(w, r)
+	if !ok {
 		return
 	}
 
@@ -156,74 +136,34 @@ func (h *Handler) getOrderHistory(w http.ResponseWriter, r *http.Request) {
 		h.writeServiceError(w, r, err)
 		return
 	}
-	if history == nil {
-		history = []order.StatusChange{}
-	}
 
-	writeJSON(w, http.StatusOK, history)
+	httpx.WriteJSON(w, http.StatusOK, history)
 }
 
 func (h *Handler) writeServiceError(w http.ResponseWriter, r *http.Request, err error) {
 	var validationErr *order.ValidationError
 	if errors.As(err, &validationErr) {
-		writeJSON(w, http.StatusBadRequest, ErrorResponse{
-			Error: validationErr.Message,
-			Code:  "INVALID_ORDER",
-		})
+		httpx.WriteError(w, http.StatusBadRequest, validationErr.Message, "INVALID_ORDER")
 		return
 	}
 
 	switch {
-	case errors.Is(err, order.ErrInvalidOrder):
-		writeJSON(w, http.StatusBadRequest, ErrorResponse{
-			Error: "invalid order data",
-			Code:  "INVALID_ORDER",
-		})
 	case errors.Is(err, order.ErrInvalidStatus):
-		writeJSON(w, http.StatusBadRequest, ErrorResponse{
-			Error: "invalid order status",
-			Code:  "INVALID_STATUS",
-		})
+		httpx.WriteError(w, http.StatusBadRequest, "invalid order status", "INVALID_STATUS")
 	case errors.Is(err, order.ErrOrderNotFound):
-		writeJSON(w, http.StatusNotFound, ErrorResponse{
-			Error: "order not found",
-			Code:  "ORDER_NOT_FOUND",
-		})
+		httpx.WriteError(w, http.StatusNotFound, "order not found", "ORDER_NOT_FOUND")
 	case errors.Is(err, order.ErrInvalidStatusTransition):
-		writeJSON(w, http.StatusConflict, ErrorResponse{
-			Error: "status transition is not allowed",
-			Code:  "INVALID_STATUS_TRANSITION",
-		})
+		httpx.WriteError(w, http.StatusConflict, "status transition is not allowed", "INVALID_STATUS_TRANSITION")
 	default:
-		h.logger.Error(
-			"internal service error",
-			slog.String("error", err.Error()),
-			slog.String("method", r.Method),
-			slog.String("path", r.URL.Path),
-			slog.String("request_id", requestIDFromContext(r.Context())),
-		)
-		writeJSON(w, http.StatusInternalServerError, ErrorResponse{
-			Error: "internal server error",
-			Code:  "INTERNAL_ERROR",
-		})
+		httpx.WriteUnexpectedError(w, r, h.logger, err)
 	}
 }
 
-func parseOrderID(r *http.Request) (int64, error) {
+func parseOrderID(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
 	if err != nil || id <= 0 {
-		return 0, errors.New("invalid order id")
+		httpx.WriteError(w, http.StatusBadRequest, "invalid order id", "INVALID_ORDER_ID")
+		return 0, false
 	}
-	return id, nil
-}
-
-func decodeJSON(r *http.Request, dst any) error {
-	dec := json.NewDecoder(r.Body)
-	if err := dec.Decode(dst); err != nil {
-		return err
-	}
-	if err := dec.Decode(&struct{}{}); err != io.EOF {
-		return errors.New("unexpected trailing data")
-	}
-	return nil
+	return id, true
 }

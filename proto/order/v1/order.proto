@@ -1,0 +1,36 @@
+syntax = "proto3";
+
+package order.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "example.com/order-service/gen/order/v1;orderv1";
+
+service OrderService {
+  // CreateOrder is idempotent: a repeated call with the same idempotency_key returns the first order.
+  rpc CreateOrder(CreateOrderRequest) returns (CreateOrderResponse);
+}
+
+message OrderItem {
+  string name = 1;
+  int64 quantity = 2;
+  // Price of one unit in minor currency units.
+  int64 price = 3;
+}
+
+message Order {
+  int64 id = 1;
+  repeated OrderItem items = 2;
+  int64 total_price = 3;
+  string status = 4;
+  google.protobuf.Timestamp created_at = 5;
+}
+
+message CreateOrderRequest {
+  repeated OrderItem items = 1;
+  string idempotency_key = 2;
+}
+
+message CreateOrderResponse {
+  Order order = 1;
+}

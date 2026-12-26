@@ -1,6 +1,6 @@
 basePath: /
 definitions:
-  handler.ErrorResponse:
+  httpx.ErrorResponse:
     properties:
       code:
         example: ORDER_NOT_FOUND
@@ -9,7 +9,7 @@ definitions:
         example: order not found
         type: string
     type: object
-  handler.HealthResponse:
+  httpx.HealthResponse:
     properties:
       status:
         example: ok
@@ -25,10 +25,15 @@ definitions:
   order.Item:
     properties:
       name:
+        example: Keyboard
         type: string
       price:
+        example: 150000
+        minimum: 1
         type: integer
       quantity:
+        example: 2
+        minimum: 1
         type: integer
     type: object
   order.Order:
@@ -36,6 +41,7 @@ definitions:
       created_at:
         type: string
       id:
+        example: 1
         type: integer
       items:
         items:
@@ -44,6 +50,7 @@ definitions:
       status:
         $ref: '#/definitions/order.Status'
       total_price:
+        example: 300000
         type: integer
     type: object
   order.Status:
@@ -68,14 +75,16 @@ definitions:
   order.UpdateStatusInput:
     properties:
       status:
-        $ref: '#/definitions/order.Status'
+        allOf:
+        - $ref: '#/definitions/order.Status'
+        example: processing
     type: object
 info:
   contact: {}
   description: Backend REST API service for managing orders, statuses, and status
     history.
   title: Order Service API
-  version: "1.0"
+  version: "2.0"
 paths:
   /api/v1/orders:
     get:
@@ -92,7 +101,11 @@ paths:
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/handler.ErrorResponse'
+            $ref: '#/definitions/httpx.ErrorResponse'
+        "504":
+          description: Gateway Timeout
+          schema:
+            $ref: '#/definitions/httpx.ErrorResponse'
       summary: List all orders
       tags:
       - orders
@@ -118,11 +131,15 @@ paths:
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/handler.ErrorResponse'
+            $ref: '#/definitions/httpx.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/handler.ErrorResponse'
+            $ref: '#/definitions/httpx.ErrorResponse'
+        "504":
+          description: Gateway Timeout
+          schema:
+            $ref: '#/definitions/httpx.ErrorResponse'
       summary: Create a new order
       tags:
       - orders
@@ -145,15 +162,19 @@ paths:
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/handler.ErrorResponse'
+            $ref: '#/definitions/httpx.ErrorResponse'
         "404":
           description: Not Found
           schema:
-            $ref: '#/definitions/handler.ErrorResponse'
+            $ref: '#/definitions/httpx.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/handler.ErrorResponse'
+            $ref: '#/definitions/httpx.ErrorResponse'
+        "504":
+          description: Gateway Timeout
+          schema:
+            $ref: '#/definitions/httpx.ErrorResponse'
       summary: Get an order by ID
       tags:
       - orders
@@ -178,15 +199,19 @@ paths:
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/handler.ErrorResponse'
+            $ref: '#/definitions/httpx.ErrorResponse'
         "404":
           description: Not Found
           schema:
-            $ref: '#/definitions/handler.ErrorResponse'
+            $ref: '#/definitions/httpx.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/handler.ErrorResponse'
+            $ref: '#/definitions/httpx.ErrorResponse'
+        "504":
+          description: Gateway Timeout
+          schema:
+            $ref: '#/definitions/httpx.ErrorResponse'
       summary: Get order status history
       tags:
       - orders
@@ -218,19 +243,23 @@ paths:
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/handler.ErrorResponse'
+            $ref: '#/definitions/httpx.ErrorResponse'
         "404":
           description: Not Found
           schema:
-            $ref: '#/definitions/handler.ErrorResponse'
+            $ref: '#/definitions/httpx.ErrorResponse'
         "409":
           description: Conflict
           schema:
-            $ref: '#/definitions/handler.ErrorResponse'
+            $ref: '#/definitions/httpx.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/handler.ErrorResponse'
+            $ref: '#/definitions/httpx.ErrorResponse'
+        "504":
+          description: Gateway Timeout
+          schema:
+            $ref: '#/definitions/httpx.ErrorResponse'
       summary: Update order status
       tags:
       - orders
@@ -243,7 +272,7 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/handler.HealthResponse'
+            $ref: '#/definitions/httpx.HealthResponse'
       summary: Health check
       tags:
       - health

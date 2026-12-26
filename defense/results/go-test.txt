@@ -1,0 +1,328 @@
+=== RUN   TestTokenManagerRejectsShortSecret
+--- PASS: TestTokenManagerRejectsShortSecret (0.00s)
+=== RUN   TestTokenManagerVerify
+=== RUN   TestTokenManagerVerify/valid
+=== RUN   TestTokenManagerVerify/empty
+=== RUN   TestTokenManagerVerify/changed_signature
+=== RUN   TestTokenManagerVerify/other_secret
+=== RUN   TestTokenManagerVerify/expired
+=== RUN   TestTokenManagerVerify/algorithm_none
+=== RUN   TestTokenManagerVerify/other_issuer
+=== RUN   TestTokenManagerVerify/no_expiration
+--- PASS: TestTokenManagerVerify (0.00s)
+    --- PASS: TestTokenManagerVerify/valid (0.00s)
+    --- PASS: TestTokenManagerVerify/empty (0.00s)
+    --- PASS: TestTokenManagerVerify/changed_signature (0.00s)
+    --- PASS: TestTokenManagerVerify/other_secret (0.00s)
+    --- PASS: TestTokenManagerVerify/expired (0.00s)
+    --- PASS: TestTokenManagerVerify/algorithm_none (0.00s)
+    --- PASS: TestTokenManagerVerify/other_issuer (0.00s)
+    --- PASS: TestTokenManagerVerify/no_expiration (0.00s)
+=== RUN   TestServiceOnPostgres
+--- PASS: TestServiceOnPostgres (0.50s)
+PASS
+ok  	example.com/order-service/internal/auth	0.701s
+=== RUN   TestPostgresRepository
+--- PASS: TestPostgresRepository (0.20s)
+=== RUN   TestPostgresCheckoutKeepsCartWhenOrderFails
+--- PASS: TestPostgresCheckoutKeepsCartWhenOrderFails (0.12s)
+=== RUN   TestPostgresCheckoutKeepsItemAddedDuringCheckout
+--- PASS: TestPostgresCheckoutKeepsItemAddedDuringCheckout (0.32s)
+=== RUN   TestPostgresCheckoutWithoutCartToLockCreatesNoOrder
+--- PASS: TestPostgresCheckoutWithoutCartToLockCreatesNoOrder (0.08s)
+=== RUN   TestSetItem
+=== RUN   TestSetItem/new_product
+=== RUN   TestSetItem/replace_quantity
+=== RUN   TestSetItem/largest_quantity
+=== RUN   TestSetItem/zero_quantity
+=== RUN   TestSetItem/too_many
+=== RUN   TestSetItem/unknown_product
+--- PASS: TestSetItem (0.00s)
+    --- PASS: TestSetItem/new_product (0.00s)
+    --- PASS: TestSetItem/replace_quantity (0.00s)
+    --- PASS: TestSetItem/largest_quantity (0.00s)
+    --- PASS: TestSetItem/zero_quantity (0.00s)
+    --- PASS: TestSetItem/too_many (0.00s)
+    --- PASS: TestSetItem/unknown_product (0.00s)
+=== RUN   TestCheckoutCreatesOrderAndEmptiesCart
+--- PASS: TestCheckoutCreatesOrderAndEmptiesCart (0.00s)
+=== RUN   TestCheckoutKeepsCartWhenOrderFails
+--- PASS: TestCheckoutKeepsCartWhenOrderFails (0.00s)
+=== RUN   TestCheckoutRetryDoesNotDuplicateOrder
+--- PASS: TestCheckoutRetryDoesNotDuplicateOrder (0.00s)
+PASS
+ok  	example.com/order-service/internal/cart	0.968s
+=== RUN   TestServerReadsProducts
+=== RUN   TestServerReadsProducts/existing_and_unknown
+=== RUN   TestServerReadsProducts/no_IDs
+--- PASS: TestServerReadsProducts (0.12s)
+    --- PASS: TestServerReadsProducts/existing_and_unknown (0.00s)
+    --- PASS: TestServerReadsProducts/no_IDs (0.00s)
+PASS
+ok  	example.com/order-service/internal/catalog	0.581s
+=== RUN   TestConfigFromEnvUsesDefaults
+--- PASS: TestConfigFromEnvUsesDefaults (0.00s)
+=== RUN   TestConfigFromEnvReportsEveryInvalidValue
+--- PASS: TestConfigFromEnvReportsEveryInvalidValue (0.00s)
+=== RUN   TestConnectStopsWaitingAfterConnectTimeout
+--- PASS: TestConnectStopsWaitingAfterConnectTimeout (0.05s)
+=== RUN   TestPostgresPoolUsesEnvironment
+--- PASS: TestPostgresPoolUsesEnvironment (0.14s)
+PASS
+ok  	example.com/order-service/internal/db	0.865s
+=== RUN   TestRegisterLoginAndUseCart
+--- PASS: TestRegisterLoginAndUseCart (0.13s)
+=== RUN   TestResponses
+=== RUN   TestResponses/products_are_public
+=== RUN   TestResponses/set_item
+=== RUN   TestResponses/checkout_uses_the_order_contract
+=== RUN   TestResponses/cart_without_token
+=== RUN   TestResponses/checkout_without_token
+=== RUN   TestResponses/invalid_product_ID
+=== RUN   TestResponses/short_password
+=== RUN   TestResponses/taken_username
+=== RUN   TestResponses/wrong_password
+=== RUN   TestResponses/invalid_quantity
+=== RUN   TestResponses/unknown_product
+=== RUN   TestResponses/empty_cart
+=== RUN   TestResponses/cart_service_is_down
+=== RUN   TestResponses/cart_service_is_slow
+=== RUN   TestResponses/internal_error
+--- PASS: TestResponses (1.06s)
+    --- PASS: TestResponses/products_are_public (0.06s)
+    --- PASS: TestResponses/set_item (0.06s)
+    --- PASS: TestResponses/checkout_uses_the_order_contract (0.06s)
+    --- PASS: TestResponses/cart_without_token (0.06s)
+    --- PASS: TestResponses/checkout_without_token (0.06s)
+    --- PASS: TestResponses/invalid_product_ID (0.06s)
+    --- PASS: TestResponses/short_password (0.06s)
+    --- PASS: TestResponses/taken_username (0.12s)
+    --- PASS: TestResponses/wrong_password (0.13s)
+    --- PASS: TestResponses/invalid_quantity (0.07s)
+    --- PASS: TestResponses/unknown_product (0.06s)
+    --- PASS: TestResponses/empty_cart (0.06s)
+    --- PASS: TestResponses/cart_service_is_down (0.07s)
+    --- PASS: TestResponses/cart_service_is_slow (0.06s)
+    --- PASS: TestResponses/internal_error (0.07s)
+=== RUN   TestSwaggerIsAvailable
+--- PASS: TestSwaggerIsAvailable (0.00s)
+PASS
+ok  	example.com/order-service/internal/gateway	2.113s
+=== RUN   TestGRPCCreateOrder
+--- PASS: TestGRPCCreateOrder (0.00s)
+=== RUN   TestGRPCCreateOrderErrors
+=== RUN   TestGRPCCreateOrderErrors/no_items
+=== RUN   TestGRPCCreateOrderErrors/no_idempotency_key
+=== RUN   TestGRPCCreateOrderErrors/panic
+--- PASS: TestGRPCCreateOrderErrors (0.00s)
+    --- PASS: TestGRPCCreateOrderErrors/no_items (0.00s)
+    --- PASS: TestGRPCCreateOrderErrors/no_idempotency_key (0.00s)
+    --- PASS: TestGRPCCreateOrderErrors/panic (0.00s)
+=== RUN   TestOrderLifecycle
+--- PASS: TestOrderLifecycle (0.00s)
+=== RUN   TestSuccessfulResponsesWithoutOrders
+=== RUN   TestSuccessfulResponsesWithoutOrders/health
+=== RUN   TestSuccessfulResponsesWithoutOrders/empty_list_is_an_array
+--- PASS: TestSuccessfulResponsesWithoutOrders (0.00s)
+    --- PASS: TestSuccessfulResponsesWithoutOrders/health (0.00s)
+    --- PASS: TestSuccessfulResponsesWithoutOrders/empty_list_is_an_array (0.00s)
+=== RUN   TestErrorResponses
+=== RUN   TestErrorResponses/malformed_JSON
+=== RUN   TestErrorResponses/empty_body
+=== RUN   TestErrorResponses/wrong_field_type
+=== RUN   TestErrorResponses/two_JSON_values
+=== RUN   TestErrorResponses/body_over_limit
+=== RUN   TestErrorResponses/no_items
+=== RUN   TestErrorResponses/empty_name
+=== RUN   TestErrorResponses/zero_quantity
+=== RUN   TestErrorResponses/negative_price
+=== RUN   TestErrorResponses/get_with_text_ID
+=== RUN   TestErrorResponses/history_with_zero_ID
+=== RUN   TestErrorResponses/update_with_negative_ID
+=== RUN   TestErrorResponses/update_with_malformed_JSON
+=== RUN   TestErrorResponses/update_to_unknown_status
+=== RUN   TestErrorResponses/get_missing_order
+=== RUN   TestErrorResponses/history_of_missing_order
+=== RUN   TestErrorResponses/update_missing_order
+=== RUN   TestErrorResponses/skip_processing
+=== RUN   TestErrorResponses/unknown_route
+=== RUN   TestErrorResponses/wrong_method
+--- PASS: TestErrorResponses (0.00s)
+    --- PASS: TestErrorResponses/malformed_JSON (0.00s)
+    --- PASS: TestErrorResponses/empty_body (0.00s)
+    --- PASS: TestErrorResponses/wrong_field_type (0.00s)
+    --- PASS: TestErrorResponses/two_JSON_values (0.00s)
+    --- PASS: TestErrorResponses/body_over_limit (0.00s)
+    --- PASS: TestErrorResponses/no_items (0.00s)
+    --- PASS: TestErrorResponses/empty_name (0.00s)
+    --- PASS: TestErrorResponses/zero_quantity (0.00s)
+    --- PASS: TestErrorResponses/negative_price (0.00s)
+    --- PASS: TestErrorResponses/get_with_text_ID (0.00s)
+    --- PASS: TestErrorResponses/history_with_zero_ID (0.00s)
+    --- PASS: TestErrorResponses/update_with_negative_ID (0.00s)
+    --- PASS: TestErrorResponses/update_with_malformed_JSON (0.00s)
+    --- PASS: TestErrorResponses/update_to_unknown_status (0.00s)
+    --- PASS: TestErrorResponses/get_missing_order (0.00s)
+    --- PASS: TestErrorResponses/history_of_missing_order (0.00s)
+    --- PASS: TestErrorResponses/update_missing_order (0.00s)
+    --- PASS: TestErrorResponses/skip_processing (0.00s)
+    --- PASS: TestErrorResponses/unknown_route (0.00s)
+    --- PASS: TestErrorResponses/wrong_method (0.00s)
+=== RUN   TestUnexpectedFailuresHideDetails
+=== RUN   TestUnexpectedFailuresHideDetails/storage_error
+=== RUN   TestUnexpectedFailuresHideDetails/panic
+=== RUN   TestUnexpectedFailuresHideDetails/deadline_of_the_request_context
+--- PASS: TestUnexpectedFailuresHideDetails (0.02s)
+    --- PASS: TestUnexpectedFailuresHideDetails/storage_error (0.00s)
+    --- PASS: TestUnexpectedFailuresHideDetails/panic (0.00s)
+    --- PASS: TestUnexpectedFailuresHideDetails/deadline_of_the_request_context (0.02s)
+=== RUN   TestSwaggerDescribesEveryRoute
+--- PASS: TestSwaggerDescribesEveryRoute (0.00s)
+PASS
+ok  	example.com/order-service/internal/handler	1.202s
+=== RUN   TestLoggingWritesRequiredFields
+=== RUN   TestLoggingWritesRequiredFields/client_request_ID
+=== RUN   TestLoggingWritesRequiredFields/missing_request_ID
+=== RUN   TestLoggingWritesRequiredFields/request_ID_that_gRPC_metadata_cannot_carry
+--- PASS: TestLoggingWritesRequiredFields (0.00s)
+    --- PASS: TestLoggingWritesRequiredFields/client_request_ID (0.00s)
+    --- PASS: TestLoggingWritesRequiredFields/missing_request_ID (0.00s)
+    --- PASS: TestLoggingWritesRequiredFields/request_ID_that_gRPC_metadata_cannot_carry (0.00s)
+PASS
+ok  	example.com/order-service/internal/httpx	1.326s
+=== RUN   TestCreateStoresOrderWithItemsAndHistory
+--- PASS: TestCreateStoresOrderWithItemsAndHistory (0.11s)
+=== RUN   TestCreateRollsBackWhenItemInsertFails
+--- PASS: TestCreateRollsBackWhenItemInsertFails (0.08s)
+=== RUN   TestCreateRollsBackWhenHistoryInsertFails
+--- PASS: TestCreateRollsBackWhenHistoryInsertFails (0.09s)
+=== RUN   TestCreateWithSameIdempotencyKeyReturnsFirstOrder
+--- PASS: TestCreateWithSameIdempotencyKeyReturnsFirstOrder (0.09s)
+=== RUN   TestGetByIDReturnsNotFound
+--- PASS: TestGetByIDReturnsNotFound (0.09s)
+=== RUN   TestListReturnsOrdersWithTheirItems
+--- PASS: TestListReturnsOrdersWithTheirItems (0.09s)
+=== RUN   TestUpdateStatusStoresStatusAndHistoryTogether
+--- PASS: TestUpdateStatusStoresStatusAndHistoryTogether (0.12s)
+=== RUN   TestUpdateStatusRollsBackWhenHistoryInsertFails
+--- PASS: TestUpdateStatusRollsBackWhenHistoryInsertFails (0.13s)
+=== RUN   TestConcurrentStatusChangesApplyOnlyOne
+--- PASS: TestConcurrentStatusChangesApplyOnlyOne (0.13s)
+=== RUN   TestContextDeadlineStopsBlockedTransaction
+--- PASS: TestContextDeadlineStopsBlockedTransaction (0.30s)
+=== RUN   TestServiceTimestampsSurviveStorage
+--- PASS: TestServiceTimestampsSurviveStorage (0.09s)
+PASS
+ok  	example.com/order-service/internal/repository/postgres	2.799s
+=== RUN   TestRunFinishesActiveRequestAndRejectsNewOnes
+--- PASS: TestRunFinishesActiveRequestAndRejectsNewOnes (0.02s)
+=== RUN   TestRunCancelsActiveRequestAfterTimeout
+--- PASS: TestRunCancelsActiveRequestAfterTimeout (0.05s)
+PASS
+ok  	example.com/order-service/internal/server	1.397s
+=== RUN   TestOrderServiceCreate
+=== RUN   TestOrderServiceCreate/single_item
+=== RUN   TestOrderServiceCreate/multiple_items_total
+=== RUN   TestOrderServiceCreate/nil_items
+=== RUN   TestOrderServiceCreate/empty_items
+=== RUN   TestOrderServiceCreate/empty_name
+=== RUN   TestOrderServiceCreate/whitespace_name
+=== RUN   TestOrderServiceCreate/zero_quantity
+=== RUN   TestOrderServiceCreate/negative_quantity
+=== RUN   TestOrderServiceCreate/zero_price
+=== RUN   TestOrderServiceCreate/negative_price
+=== RUN   TestOrderServiceCreate/null_character_in_name
+=== RUN   TestOrderServiceCreate/second_item_invalid
+=== RUN   TestOrderServiceCreate/largest_total
+=== RUN   TestOrderServiceCreate/item_total_overflow
+=== RUN   TestOrderServiceCreate/sum_overflow
+--- PASS: TestOrderServiceCreate (0.00s)
+    --- PASS: TestOrderServiceCreate/single_item (0.00s)
+    --- PASS: TestOrderServiceCreate/multiple_items_total (0.00s)
+    --- PASS: TestOrderServiceCreate/nil_items (0.00s)
+    --- PASS: TestOrderServiceCreate/empty_items (0.00s)
+    --- PASS: TestOrderServiceCreate/empty_name (0.00s)
+    --- PASS: TestOrderServiceCreate/whitespace_name (0.00s)
+    --- PASS: TestOrderServiceCreate/zero_quantity (0.00s)
+    --- PASS: TestOrderServiceCreate/negative_quantity (0.00s)
+    --- PASS: TestOrderServiceCreate/zero_price (0.00s)
+    --- PASS: TestOrderServiceCreate/negative_price (0.00s)
+    --- PASS: TestOrderServiceCreate/null_character_in_name (0.00s)
+    --- PASS: TestOrderServiceCreate/second_item_invalid (0.00s)
+    --- PASS: TestOrderServiceCreate/largest_total (0.00s)
+    --- PASS: TestOrderServiceCreate/item_total_overflow (0.00s)
+    --- PASS: TestOrderServiceCreate/sum_overflow (0.00s)
+=== RUN   TestOrderServiceGetByID
+=== RUN   TestOrderServiceGetByID/existing_order
+=== RUN   TestOrderServiceGetByID/missing_order
+--- PASS: TestOrderServiceGetByID (0.00s)
+    --- PASS: TestOrderServiceGetByID/existing_order (0.00s)
+    --- PASS: TestOrderServiceGetByID/missing_order (0.00s)
+=== RUN   TestOrderServiceList
+=== RUN   TestOrderServiceList/empty_list
+=== RUN   TestOrderServiceList/multiple_orders
+--- PASS: TestOrderServiceList (0.00s)
+    --- PASS: TestOrderServiceList/empty_list (0.00s)
+    --- PASS: TestOrderServiceList/multiple_orders (0.00s)
+=== RUN   TestOrderServiceUpdateStatus
+=== RUN   TestOrderServiceUpdateStatus/new_to_processing
+=== RUN   TestOrderServiceUpdateStatus/new_to_cancelled
+=== RUN   TestOrderServiceUpdateStatus/processing_to_completed
+=== RUN   TestOrderServiceUpdateStatus/processing_to_cancelled
+=== RUN   TestOrderServiceUpdateStatus/new_to_completed_disallowed
+=== RUN   TestOrderServiceUpdateStatus/new_to_new_disallowed
+=== RUN   TestOrderServiceUpdateStatus/processing_to_new_disallowed
+=== RUN   TestOrderServiceUpdateStatus/completed_to_processing_disallowed
+=== RUN   TestOrderServiceUpdateStatus/completed_to_cancelled_disallowed
+=== RUN   TestOrderServiceUpdateStatus/cancelled_to_processing_disallowed
+=== RUN   TestOrderServiceUpdateStatus/cancelled_to_completed_disallowed
+=== RUN   TestOrderServiceUpdateStatus/unknown_status
+=== RUN   TestOrderServiceUpdateStatus/missing_order
+--- PASS: TestOrderServiceUpdateStatus (0.00s)
+    --- PASS: TestOrderServiceUpdateStatus/new_to_processing (0.00s)
+    --- PASS: TestOrderServiceUpdateStatus/new_to_cancelled (0.00s)
+    --- PASS: TestOrderServiceUpdateStatus/processing_to_completed (0.00s)
+    --- PASS: TestOrderServiceUpdateStatus/processing_to_cancelled (0.00s)
+    --- PASS: TestOrderServiceUpdateStatus/new_to_completed_disallowed (0.00s)
+    --- PASS: TestOrderServiceUpdateStatus/new_to_new_disallowed (0.00s)
+    --- PASS: TestOrderServiceUpdateStatus/processing_to_new_disallowed (0.00s)
+    --- PASS: TestOrderServiceUpdateStatus/completed_to_processing_disallowed (0.00s)
+    --- PASS: TestOrderServiceUpdateStatus/completed_to_cancelled_disallowed (0.00s)
+    --- PASS: TestOrderServiceUpdateStatus/cancelled_to_processing_disallowed (0.00s)
+    --- PASS: TestOrderServiceUpdateStatus/cancelled_to_completed_disallowed (0.00s)
+    --- PASS: TestOrderServiceUpdateStatus/unknown_status (0.00s)
+    --- PASS: TestOrderServiceUpdateStatus/missing_order (0.00s)
+=== RUN   TestOrderServiceHistory
+--- PASS: TestOrderServiceHistory (0.00s)
+=== RUN   TestOrderServiceUpdateStatusLosesRace
+--- PASS: TestOrderServiceUpdateStatusLosesRace (0.00s)
+=== RUN   TestOrderServiceReturnsRepositoryErrors
+=== RUN   TestOrderServiceReturnsRepositoryErrors/create
+=== RUN   TestOrderServiceReturnsRepositoryErrors/get
+=== RUN   TestOrderServiceReturnsRepositoryErrors/list
+=== RUN   TestOrderServiceReturnsRepositoryErrors/update_status
+=== RUN   TestOrderServiceReturnsRepositoryErrors/history
+--- PASS: TestOrderServiceReturnsRepositoryErrors (0.00s)
+    --- PASS: TestOrderServiceReturnsRepositoryErrors/create (0.00s)
+    --- PASS: TestOrderServiceReturnsRepositoryErrors/get (0.00s)
+    --- PASS: TestOrderServiceReturnsRepositoryErrors/list (0.00s)
+    --- PASS: TestOrderServiceReturnsRepositoryErrors/update_status (0.00s)
+    --- PASS: TestOrderServiceReturnsRepositoryErrors/history (0.00s)
+PASS
+ok  	example.com/order-service/internal/service	1.362s
+=== RUN   TestMigrationsUpDownUpOnEmptyDatabase
+=== RUN   TestMigrationsUpDownUpOnEmptyDatabase/orders
+=== RUN   TestMigrationsUpDownUpOnEmptyDatabase/catalog
+=== RUN   TestMigrationsUpDownUpOnEmptyDatabase/cart
+=== RUN   TestMigrationsUpDownUpOnEmptyDatabase/gateway
+--- PASS: TestMigrationsUpDownUpOnEmptyDatabase (0.57s)
+    --- PASS: TestMigrationsUpDownUpOnEmptyDatabase/orders (0.15s)
+    --- PASS: TestMigrationsUpDownUpOnEmptyDatabase/catalog (0.13s)
+    --- PASS: TestMigrationsUpDownUpOnEmptyDatabase/cart (0.13s)
+    --- PASS: TestMigrationsUpDownUpOnEmptyDatabase/gateway (0.15s)
+=== RUN   TestMigrationsOfOneServiceIgnoreVersionsOfAnother
+--- PASS: TestMigrationsOfOneServiceIgnoreVersionsOfAnother (0.09s)
+=== RUN   TestNewRejectsUnknownService
+--- PASS: TestNewRejectsUnknownService (0.00s)
+PASS
+ok  	example.com/order-service/migrations	1.719s

@@ -1,0 +1,16 @@
+{"time":"2026-12-25T10:59:49.99716-05:00","level":"INFO","msg":"starting order service","http_address":":8080","grpc_address":":9090"}
+{"time":"2026-12-25T10:59:51.72835-05:00","level":"INFO","msg":"http request","method":"GET","path":"/health","status":200,"duration":594250,"request_id":"e4e3d550-a78f-439d-b62b-4be560ae67b9"}
+{"time":"2026-12-25T10:59:51.746427-05:00","level":"INFO","msg":"http request","method":"POST","path":"/api/v1/orders","status":201,"duration":5832083,"request_id":"3f7823b7-b272-4133-ac5a-d587558f1cf4"}
+{"time":"2026-12-25T10:59:51.759598-05:00","level":"INFO","msg":"http request","method":"GET","path":"/api/v1/orders","status":200,"duration":1076292,"request_id":"7d451cf8-1f61-46c7-a9e5-cbb116013452"}
+{"time":"2026-12-25T10:59:51.767499-05:00","level":"INFO","msg":"http request","method":"GET","path":"/api/v1/orders/1","status":200,"duration":789917,"request_id":"efcb4d0e-8ab0-4cb6-9914-e7611cd4a844"}
+{"time":"2026-12-25T10:59:51.775911-05:00","level":"INFO","msg":"http request","method":"PATCH","path":"/api/v1/orders/1/status","status":200,"duration":1733625,"request_id":"619ff79f-12fc-4b17-aa7a-8fa3f931c434"}
+{"time":"2026-12-25T10:59:51.784447-05:00","level":"INFO","msg":"http request","method":"PATCH","path":"/api/v1/orders/1/status","status":200,"duration":1499000,"request_id":"5365a218-0dbf-4e4b-8166-9b1658434dfd"}
+{"time":"2026-12-25T10:59:51.791275-05:00","level":"INFO","msg":"http request","method":"GET","path":"/api/v1/orders/1/history","status":200,"duration":437542,"request_id":"d227e7f1-a2ed-40c8-bf96-1f07139d70ca"}
+{"time":"2026-12-25T10:59:51.799018-05:00","level":"INFO","msg":"http request","method":"PATCH","path":"/api/v1/orders/1/status","status":409,"duration":466375,"request_id":"26a9782d-01b6-4202-bb6b-a43b3d60b103"}
+{"time":"2026-12-25T10:59:51.805466-05:00","level":"INFO","msg":"http request","method":"GET","path":"/api/v1/orders/1/history","status":200,"duration":332084,"request_id":"154444f1-b0e8-435a-815a-3724c3bd7d8d"}
+{"time":"2026-12-25T10:59:51.81165-05:00","level":"INFO","msg":"http request","method":"POST","path":"/api/v1/orders","status":400,"duration":20500,"request_id":"185df175-262e-4c5a-9d05-119c2517081a"}
+{"time":"2026-12-25T10:59:51.818108-05:00","level":"INFO","msg":"http request","method":"GET","path":"/api/v1/orders/999999999","status":404,"duration":139875,"request_id":"0e62685f-87e1-4b5d-87ea-39fa19865909"}
+{"time":"2026-12-25T10:59:52.019431-05:00","level":"INFO","msg":"grpc request","method":"/order.v1.OrderService/CreateOrder","code":"OK","duration":1005875,"request_id":"4b3404f1-5d69-4465-9e3b-50367fbac2ee"}
+{"time":"2026-12-25T10:59:52.030422-05:00","level":"INFO","msg":"shutdown signal received","timeout":10000000000}
+{"time":"2026-12-25T10:59:52.030833-05:00","level":"INFO","msg":"servers stopped, active requests finished"}
+{"time":"2026-12-25T10:59:52.030901-05:00","level":"INFO","msg":"database pool closed"}

@@ -1,0 +1,1629 @@
+{
+  "info": {
+    "name": "Order Service · Демо",
+    "description": "## Как провести демо\n\nВыберите папку и отправляйте запросы по порядку через **Send**. Для автоматической проверки нажмите **Run** на папке. Оставьте **No Environment**.\n\n**01 · Жизненный цикл заказа**  \nРаботает с одним сервисом на порту 8080. Измените количество или цену в **Body** при создании заказа. После завершения попробуйте отменить заказ и покажите историю ещё раз.\n\n**02 · Покупка через корзину**  \nНужен полный Docker Compose. Регистрация создаёт нового покупателя. После входа Postman подставляет JWT. В конце откройте созданный через шлюз заказ напрямую в сервисе заказов.\n\n### Что показать в ответе\n\n* **Visualization** показывает позиции и суммы в рублях, а в истории отображает последовательность статусов. В JSON цены указаны в копейках.\n* **Test Results** показывает результат проверок. Код ошибки в названии шага означает ожидаемый ответ.\n* **X-Request-Id** помогает найти запрос в логах сервисов.\n\n### Как повторить\n\nНачните с создания заказа или регистрации. ID заказов хранятся отдельно в `orderId` и `checkoutOrderId`. Чтобы обновить JWT, повторите вход. Для смены адресов откройте **Variables** и измените `ordersUrl` и `gatewayUrl` без завершающего слеша.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "ordersUrl",
+      "value": "http://127.0.0.1:8080",
+      "type": "string",
+      "description": "Адрес сервиса заказов без завершающего слеша"
+    },
+    {
+      "key": "gatewayUrl",
+      "value": "http://127.0.0.1:8081",
+      "type": "string",
+      "description": "Адрес шлюза без завершающего слеша"
+    },
+    {
+      "key": "orderId",
+      "value": "",
+      "type": "string",
+      "description": "ID из шага 02 первой папки"
+    },
+    {
+      "key": "checkoutOrderId",
+      "value": "",
+      "type": "string",
+      "description": "ID после оформления корзины"
+    },
+    {
+      "key": "demoUsername",
+      "value": "",
+      "type": "string",
+      "description": "Имя меняется при каждой регистрации"
+    },
+    {
+      "key": "demoPassword",
+      "value": "demo-password",
+      "type": "string",
+      "description": "Только для локального демо"
+    },
+    {
+      "key": "accessToken",
+      "value": "",
+      "type": "string",
+      "description": "JWT из ответа на вход. Не публикуйте его."
+    },
+    {
+      "key": "productId",
+      "value": "1",
+      "type": "string",
+      "description": "ID первого товара из каталога"
+    },
+    {
+      "key": "secondProductId",
+      "value": "2",
+      "type": "string",
+      "description": "Выберите другой товар из каталога"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 · Жизненный цикл заказа",
+      "description": "Создайте заказ и проведите его до завершения. Проверьте историю до и после попытки отмены.",
+      "item": [
+        {
+          "name": "01 · Проверить сервис заказов",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{ordersUrl}}/health",
+              "host": [
+                "{{ordersUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "description": "Проверьте доступность сервиса перед созданием заказа."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · Сервис заказов доступен\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().status).to.equal(\"ok\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02 · Создать заказ",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{ordersUrl}}/api/v1/orders",
+              "host": [
+                "{{ordersUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders"
+              ]
+            },
+            "description": "Измените товары, цены или количество. После проверки суммы Postman сохранит ID в orderId.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"name\": \"Клавиатура\",\n      \"quantity\": 2,\n      \"price\": 150000\n    },\n    {\n      \"name\": \"Мышь\",\n      \"quantity\": 1,\n      \"price\": 65000\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"orderId\", \"\");",
+                  "pm.variables.unset(\"orderHistory\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201 · Новый заказ содержит все позиции и верную сумму\", () => {",
+                  "    pm.response.to.have.status(201);",
+                  "    const order = pm.response.json();",
+                  "    const items = JSON.parse(pm.variables.replaceIn(pm.request.body.raw)).items;",
+                  "    pm.expect(order.id).to.be.a(\"number\").above(0);",
+                  "    pm.expect(order.status).to.equal(\"new\");",
+                  "    pm.expect(order.items).to.deep.equal(items);",
+                  "    pm.expect(order.total_price).to.equal(items.reduce((sum, item) => sum + item.price * item.quantity, 0));",
+                  "    pm.collectionVariables.set(\"orderId\", String(order.id));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "201 · Заказ с расчётом суммы",
+              "originalRequest": {
+                "method": "POST",
+                "url": {
+                  "raw": "{{ordersUrl}}/api/v1/orders",
+                  "host": [
+                    "{{ordersUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "orders"
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"items\": [\n    {\n      \"name\": \"Клавиатура\",\n      \"quantity\": 2,\n      \"price\": 150000\n    },\n    {\n      \"name\": \"Мышь\",\n      \"quantity\": 1,\n      \"price\": 65000\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"id\": 5,\n  \"items\": [\n    {\n      \"name\": \"Клавиатура\",\n      \"quantity\": 2,\n      \"price\": 150000\n    },\n    {\n      \"name\": \"Мышь\",\n      \"quantity\": 1,\n      \"price\": 65000\n    }\n  ],\n  \"total_price\": 365000,\n  \"status\": \"new\",\n  \"created_at\": \"2026-12-26T01:22:45.713197Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "03 · Получить заказ по ID",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{ordersUrl}}/api/v1/orders/{{orderId}}",
+              "host": [
+                "{{ordersUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders",
+                "{{orderId}}"
+              ]
+            },
+            "description": "Проверьте ID, статус и сумму. После перезапуска сервиса повторите этот запрос с тем же ID."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · Сервис вернул созданный заказ\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const order = pm.response.json();",
+                  "    pm.expect(order.id).to.equal(Number(pm.collectionVariables.get(\"orderId\")));",
+                  "    pm.expect(order.status).to.be.oneOf([\"new\", \"processing\", \"completed\", \"cancelled\"]);",
+                  "    pm.expect(order.total_price).to.equal(order.items.reduce((sum, item) => sum + item.price * item.quantity, 0));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04 · Найти заказ в списке",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{ordersUrl}}/api/v1/orders",
+              "host": [
+                "{{ordersUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders"
+              ]
+            },
+            "description": "Найдите заказ по сохранённому ID среди всех заказов."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · Выбранный заказ есть в списке\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const id = Number(pm.collectionVariables.get(\"orderId\"));",
+                  "    const order = pm.response.json().find(item => item.id === id);",
+                  "    pm.expect(order).to.have.property(\"id\", id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05 · Взять заказ в работу",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{ordersUrl}}/api/v1/orders/{{orderId}}/status",
+              "host": [
+                "{{ordersUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders",
+                "{{orderId}}",
+                "status"
+              ]
+            },
+            "description": "Переведите новый заказ в обработку.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"processing\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · Сервис установил запрошенный статус\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const order = pm.response.json();",
+                  "    pm.expect(order.id).to.equal(Number(pm.collectionVariables.get(\"orderId\")));",
+                  "    pm.expect(order.status).to.equal(JSON.parse(pm.variables.replaceIn(pm.request.body.raw)).status);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06 · Завершить заказ",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{ordersUrl}}/api/v1/orders/{{orderId}}/status",
+              "host": [
+                "{{ordersUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders",
+                "{{orderId}}",
+                "status"
+              ]
+            },
+            "description": "Завершите обработку заказа.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"completed\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · Сервис установил запрошенный статус\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const order = pm.response.json();",
+                  "    pm.expect(order.id).to.equal(Number(pm.collectionVariables.get(\"orderId\")));",
+                  "    pm.expect(order.status).to.equal(JSON.parse(pm.variables.replaceIn(pm.request.body.raw)).status);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "07 · Посмотреть историю",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{ordersUrl}}/api/v1/orders/{{orderId}}/history",
+              "host": [
+                "{{ordersUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders",
+                "{{orderId}}",
+                "history"
+              ]
+            },
+            "description": "Проверьте порядок статусов от создания до завершения."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · История содержит три статуса по порядку\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const history = pm.response.json();",
+                  "    pm.expect(history.map(entry => entry.status)).to.deep.equal([\"new\", \"processing\", \"completed\"]);",
+                  "    pm.variables.set(\"orderHistory\", JSON.stringify(history));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 · Три статуса заказа",
+              "originalRequest": {
+                "method": "GET",
+                "url": {
+                  "raw": "{{ordersUrl}}/api/v1/orders/{{orderId}}/history",
+                  "host": [
+                    "{{ordersUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "orders",
+                    "{{orderId}}",
+                    "history"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "[\n  {\n    \"status\": \"new\",\n    \"changed_at\": \"2026-12-26T01:22:45.713197Z\"\n  },\n  {\n    \"status\": \"processing\",\n    \"changed_at\": \"2026-12-26T01:22:45.773679Z\"\n  },\n  {\n    \"status\": \"completed\",\n    \"changed_at\": \"2026-12-26T01:22:45.791753Z\"\n  }\n]"
+            }
+          ]
+        },
+        {
+          "name": "08 · Отменить завершённый заказ · 409",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{ordersUrl}}/api/v1/orders/{{orderId}}/status",
+              "host": [
+                "{{ordersUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders",
+                "{{orderId}}",
+                "status"
+              ]
+            },
+            "description": "Сервис должен отклонить отмену после завершения.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"cancelled\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409 · Завершённый заказ нельзя отменить\", () => {",
+                  "    pm.response.to.have.status(409);",
+                  "    pm.expect(pm.response.json().code).to.equal(\"INVALID_STATUS_TRANSITION\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "409 · Запрет отмены",
+              "originalRequest": {
+                "method": "PATCH",
+                "url": {
+                  "raw": "{{ordersUrl}}/api/v1/orders/{{orderId}}/status",
+                  "host": [
+                    "{{ordersUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "orders",
+                    "{{orderId}}",
+                    "status"
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"cancelled\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": \"status transition is not allowed\",\n  \"code\": \"INVALID_STATUS_TRANSITION\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "09 · Сверить историю",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{ordersUrl}}/api/v1/orders/{{orderId}}/history",
+              "host": [
+                "{{ordersUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders",
+                "{{orderId}}",
+                "history"
+              ]
+            },
+            "description": "Убедитесь, что попытка отмены не изменила историю."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · История осталась прежней\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const history = pm.response.json();",
+                  "    pm.expect(history.map(entry => entry.status)).to.deep.equal([\"new\", \"processing\", \"completed\"]);",
+                  "    const before = pm.variables.get(\"orderHistory\");",
+                  "    if (before) pm.expect(history).to.deep.equal(JSON.parse(before));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "10 · Создать заказ без позиций · 400",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{ordersUrl}}/api/v1/orders",
+              "host": [
+                "{{ordersUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders"
+              ]
+            },
+            "description": "Для создания заказа нужна хотя бы одна позиция.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400 · Сервис отклонил пустой заказ\", () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.json().code).to.equal(\"INVALID_ORDER\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11 · Запросить отсутствующий заказ · 404",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{ordersUrl}}/api/v1/orders/9223372036854775807",
+              "host": [
+                "{{ordersUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders",
+                "9223372036854775807"
+              ]
+            },
+            "description": "Проверьте ответ для допустимого ID, которого нет в демобазе."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404 · Заказ не найден\", () => {",
+                  "    pm.response.to.have.status(404);",
+                  "    pm.expect(pm.response.json().code).to.equal(\"ORDER_NOT_FOUND\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 · Покупка через корзину",
+      "description": "Для каждого запуска регистрация создаёт нового покупателя. В конце проверьте заказ напрямую в сервисе заказов.",
+      "item": [
+        {
+          "name": "01 · Проверить шлюз",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{gatewayUrl}}/health",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "description": "Проверьте доступность шлюза перед покупкой."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · Шлюз доступен\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().status).to.equal(\"ok\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02 · Посмотреть каталог",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{gatewayUrl}}/api/v1/products",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "products"
+              ]
+            },
+            "description": "Для покупки выберите два разных товара через productId и secondProductId."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · Оба товара есть в каталоге и у каждого есть цена\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const first = Number(pm.collectionVariables.get(\"productId\"));",
+                  "    const second = Number(pm.collectionVariables.get(\"secondProductId\"));",
+                  "    pm.expect(first).not.to.equal(second);",
+                  "    const products = pm.response.json();",
+                  "    for (const id of [first, second]) {",
+                  "        const product = products.find(item => item.id === id);",
+                  "        pm.expect(product).to.have.property(\"price\").above(0);",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03 · Открыть корзину без токена · 401",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{gatewayUrl}}/api/v1/cart",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "cart"
+              ]
+            },
+            "description": "Корзина доступна только после входа.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401 · Шлюз требует токен\", () => {",
+                  "    pm.response.to.have.status(401);",
+                  "    pm.expect(pm.response.json().code).to.equal(\"UNAUTHORIZED\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04 · Зарегистрировать покупателя",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{gatewayUrl}}/api/v1/auth/register",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "register"
+              ]
+            },
+            "description": "Postman создаёт уникальное имя перед каждой регистрацией.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{demoUsername}}\",\n  \"password\": \"{{demoPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"accessToken\", \"\");",
+                  "pm.collectionVariables.set(\"checkoutOrderId\", \"\");",
+                  "pm.variables.unset(\"expectedCart\");",
+                  "const suffix = pm.variables.replaceIn(\"{{$guid}}\").replace(/-/g, \"\").slice(0, 24).toLowerCase();",
+                  "pm.collectionVariables.set(\"demoUsername\", \"demo_\" + suffix);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201 · Шлюз зарегистрировал покупателя под заданным именем\", () => {",
+                  "    pm.response.to.have.status(201);",
+                  "    const user = pm.response.json();",
+                  "    pm.expect(user.id).to.be.a(\"number\").above(0);",
+                  "    pm.expect(user.username).to.equal(pm.collectionVariables.get(\"demoUsername\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05 · Войти и получить токен",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{gatewayUrl}}/api/v1/auth/login",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Postman сохранит токен в accessToken для запросов к корзине.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{demoUsername}}\",\n  \"password\": \"{{demoPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"accessToken\", \"\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · Шлюз выдал токен Bearer с указанным сроком действия\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const login = pm.response.json();",
+                  "    pm.expect(login.token_type).to.equal(\"Bearer\");",
+                  "    pm.expect(login.expires_in).to.be.a(\"number\").above(0);",
+                  "    pm.expect(login.access_token).to.be.a(\"string\").and.not.empty;",
+                  "    pm.collectionVariables.set(\"accessToken\", login.access_token);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06 · Добавить первый товар",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{gatewayUrl}}/api/v1/cart/items/{{productId}}",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "cart",
+                "items",
+                "{{productId}}"
+              ]
+            },
+            "description": "Укажите количество товара в поле quantity от 1 до 1000.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · Количество товара и сумма корзины верны\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const cart = pm.response.json();",
+                  "    const first = Number(pm.collectionVariables.get(\"productId\"));",
+                  "    pm.expect(cart.items.map(item => item.product_id)).to.deep.equal([first]);",
+                  "    const quantity = JSON.parse(pm.variables.replaceIn(pm.request.body.raw)).quantity;",
+                  "    const item = cart.items.find(item => item.product_id === first);",
+                  "    pm.expect(item.quantity).to.equal(quantity);",
+                  "    pm.expect(cart.total_price).to.equal(cart.items.reduce((sum, item) => sum + item.price * item.quantity, 0));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "07 · Добавить второй товар",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{gatewayUrl}}/api/v1/cart/items/{{secondProductId}}",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "cart",
+                "items",
+                "{{secondProductId}}"
+              ]
+            },
+            "description": "В корзине должны быть оба выбранных товара.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · Количество товара и сумма корзины верны\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const cart = pm.response.json();",
+                  "    const first = Number(pm.collectionVariables.get(\"productId\"));",
+                  "    const second = Number(pm.collectionVariables.get(\"secondProductId\"));",
+                  "    pm.expect(cart.items.map(item => item.product_id)).to.have.members([first, second]);",
+                  "    const quantity = JSON.parse(pm.variables.replaceIn(pm.request.body.raw)).quantity;",
+                  "    const item = cart.items.find(item => item.product_id === second);",
+                  "    pm.expect(item.quantity).to.equal(quantity);",
+                  "    pm.expect(cart.total_price).to.equal(cart.items.reduce((sum, item) => sum + item.price * item.quantity, 0));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08 · Удалить второй товар",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{gatewayUrl}}/api/v1/cart/items/{{secondProductId}}",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "cart",
+                "items",
+                "{{secondProductId}}"
+              ]
+            },
+            "description": "Проверьте, что в корзине остался только первый товар.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · В корзине только первый товар, сумма пересчитана\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const cart = pm.response.json();",
+                  "    const first = Number(pm.collectionVariables.get(\"productId\"));",
+                  "    pm.expect(cart.items.map(item => item.product_id)).to.deep.equal([first]);",
+                  "    pm.expect(cart.total_price).to.equal(cart.items.reduce((sum, item) => sum + item.price * item.quantity, 0));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "09 · Вернуть второй товар",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{gatewayUrl}}/api/v1/cart/items/{{secondProductId}}",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "cart",
+                "items",
+                "{{secondProductId}}"
+              ]
+            },
+            "description": "Задайте количество заново перед оформлением заказа.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · Количество товара и сумма корзины верны\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const cart = pm.response.json();",
+                  "    const first = Number(pm.collectionVariables.get(\"productId\"));",
+                  "    const second = Number(pm.collectionVariables.get(\"secondProductId\"));",
+                  "    pm.expect(cart.items.map(item => item.product_id)).to.have.members([first, second]);",
+                  "    const quantity = JSON.parse(pm.variables.replaceIn(pm.request.body.raw)).quantity;",
+                  "    const item = cart.items.find(item => item.product_id === second);",
+                  "    pm.expect(item.quantity).to.equal(quantity);",
+                  "    pm.expect(cart.total_price).to.equal(cart.items.reduce((sum, item) => sum + item.price * item.quantity, 0));",
+                  "    pm.variables.set(\"expectedCart\", JSON.stringify(cart));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "10 · Добавить неизвестный товар · 404",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{gatewayUrl}}/api/v1/cart/items/999",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "cart",
+                "items",
+                "999"
+              ]
+            },
+            "description": "Товара с ID 999 нет в демонстрационном каталоге.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404 · Шлюз отклонил неизвестный товар\", () => {",
+                  "    pm.response.to.have.status(404);",
+                  "    pm.expect(pm.response.json().code).to.equal(\"NOT_FOUND\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11 · Сверить корзину",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{gatewayUrl}}/api/v1/cart",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "cart"
+              ]
+            },
+            "description": "Проверьте, что после ошибки состав и сумма корзины остались прежними.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · Корзина содержит оба товара, сумма верна\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const cart = pm.response.json();",
+                  "    const first = Number(pm.collectionVariables.get(\"productId\"));",
+                  "    const second = Number(pm.collectionVariables.get(\"secondProductId\"));",
+                  "    pm.expect(cart.items.map(item => item.product_id)).to.have.members([first, second]);",
+                  "    pm.expect(cart.total_price).to.equal(cart.items.reduce((sum, item) => sum + item.price * item.quantity, 0));",
+                  "    const expected = pm.variables.get(\"expectedCart\");",
+                  "    if (expected) pm.expect(cart).to.deep.equal(JSON.parse(expected));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 · Корзина перед покупкой",
+              "originalRequest": {
+                "method": "GET",
+                "url": {
+                  "raw": "{{gatewayUrl}}/api/v1/cart",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "cart"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"items\": [\n    {\n      \"product_id\": 1,\n      \"name\": \"Keyboard\",\n      \"quantity\": 2,\n      \"price\": 150000\n    },\n    {\n      \"product_id\": 2,\n      \"name\": \"Mouse\",\n      \"quantity\": 1,\n      \"price\": 70000\n    }\n  ],\n  \"total_price\": 370000\n}"
+            }
+          ]
+        },
+        {
+          "name": "12 · Оформить заказ",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{gatewayUrl}}/api/v1/cart/checkout",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "cart",
+                "checkout"
+              ]
+            },
+            "description": "Сверьте заказ с корзиной и сохраните ID в checkoutOrderId.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"checkoutOrderId\", \"\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201 · Состав и сумма нового заказа совпадают с корзиной\", () => {",
+                  "    pm.response.to.have.status(201);",
+                  "    const order = pm.response.json();",
+                  "    pm.expect(order.id).to.be.a(\"number\").above(0);",
+                  "    pm.expect(order.status).to.equal(\"new\");",
+                  "    pm.expect(order.items).to.be.an(\"array\").that.is.not.empty;",
+                  "    pm.expect(order.total_price).to.equal(order.items.reduce((sum, item) => sum + item.price * item.quantity, 0));",
+                  "    const expected = pm.variables.get(\"expectedCart\");",
+                  "    if (expected) {",
+                  "        const cart = JSON.parse(expected);",
+                  "        const items = cart.items.map(({ name, quantity, price }) => ({ name, quantity, price }));",
+                  "        pm.expect(order.items).to.deep.equal(items);",
+                  "        pm.expect(order.total_price).to.equal(cart.total_price);",
+                  "    }",
+                  "    pm.variables.set(\"placedOrder\", JSON.stringify(order));",
+                  "    pm.collectionVariables.set(\"checkoutOrderId\", String(order.id));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "201 · Заказ из корзины",
+              "originalRequest": {
+                "method": "POST",
+                "url": {
+                  "raw": "{{gatewayUrl}}/api/v1/cart/checkout",
+                  "host": [
+                    "{{gatewayUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "cart",
+                    "checkout"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"id\": 6,\n  \"items\": [\n    {\n      \"name\": \"Keyboard\",\n      \"quantity\": 2,\n      \"price\": 150000\n    },\n    {\n      \"name\": \"Mouse\",\n      \"quantity\": 1,\n      \"price\": 70000\n    }\n  ],\n  \"total_price\": 370000,\n  \"status\": \"new\",\n  \"created_at\": \"2026-12-26T01:22:46.176638Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "13 · Проверить пустую корзину",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{gatewayUrl}}/api/v1/cart",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "cart"
+              ]
+            },
+            "description": "После оформления в корзине не должно остаться товаров.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · Корзина пуста, сумма равна нулю\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const cart = pm.response.json();",
+                  "    pm.expect(cart.items).to.deep.equal([]);",
+                  "    pm.expect(cart.total_price).to.equal(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "14 · Повторить оформление · 409",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{gatewayUrl}}/api/v1/cart/checkout",
+              "host": [
+                "{{gatewayUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "cart",
+                "checkout"
+              ]
+            },
+            "description": "Пустую корзину нельзя оформить повторно.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409 · Шлюз отклонил повторное оформление\", () => {",
+                  "    pm.response.to.have.status(409);",
+                  "    pm.expect(pm.response.json().code).to.equal(\"FAILED_PRECONDITION\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "15 · Найти оформленный заказ",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{ordersUrl}}/api/v1/orders/{{checkoutOrderId}}",
+              "host": [
+                "{{ordersUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders",
+                "{{checkoutOrderId}}"
+              ]
+            },
+            "description": "Запросите заказ напрямую у сервиса заказов по ID из ответа шлюза."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 · Сервис заказов вернул оформленный заказ\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const order = pm.response.json();",
+                  "    pm.expect(order.id).to.equal(Number(pm.collectionVariables.get(\"checkoutOrderId\")));",
+                  "    const placed = pm.variables.get(\"placedOrder\");",
+                  "    if (placed) pm.expect(order).to.deep.equal(JSON.parse(placed));",
+                  "    pm.expect(order.items).to.be.an(\"array\").that.is.not.empty;",
+                  "    pm.expect(order.total_price).to.equal(order.items.reduce((sum, item) => sum + item.price * item.quantity, 0));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const body = pm.response.json();",
+          "const path = pm.request.url.getPath();",
+          "const money = n => (n / 100).toLocaleString('ru-RU', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' ₽';",
+          "const statusName = {new: 'Создан', processing: 'В работе', completed: 'Завершён', cancelled: 'Отменён'};",
+          "const view = {",
+          "    http: pm.response.code,",
+          "    requestId: pm.response.headers.get('X-Request-Id'),",
+          "    title: pm.info.requestName.replace(/^\\d+ · | · \\d{3}$/g, '')",
+          "};",
+          "",
+          "if (body.error) {",
+          "    view.problem = body.code;",
+          "    view.note = body.error;",
+          "} else if (Array.isArray(body)) {",
+          "    if (path.endsWith('/history')) {",
+          "        view.title = 'История заказа №' + pm.variables.get('orderId');",
+          "        view.steps = body.map((s, i) => ({",
+          "            step: i + 1, label: statusName[s.status], status: s.status,",
+          "            time: new Date(s.changed_at).toISOString().slice(11, 23) + ' UTC'",
+          "        }));",
+          "    } else if (path.endsWith('/products')) {",
+          "        view.title = 'Каталог';",
+          "        view.columns = ['ID', 'Товар', 'Цена'];",
+          "        view.rows = body.map(p => [p.id, p.name, money(p.price)]);",
+          "    } else {",
+          "        view.title = 'Заказы · ' + body.length;",
+          "        view.columns = ['Заказ', 'Статус', 'Сумма'];",
+          "        view.rows = body.map(o => ['№' + o.id, o.status, money(o.total_price)]);",
+          "    }",
+          "} else if (body.items) {",
+          "    view.title = body.id ? 'Заказ №' + body.id : 'Корзина';",
+          "    view.status = body.status;",
+          "    view.total = money(body.total_price);",
+          "    if (body.items.length) {",
+          "        view.columns = ['Товар', 'Цена', 'Кол-во', 'Сумма'];",
+          "        view.rows = body.items.map(i => [i.name, money(i.price), i.quantity, money(i.price * i.quantity)]);",
+          "    } else {",
+          "        view.note = 'Корзина пуста';",
+          "    }",
+          "} else if (body.access_token) {",
+          "    view.title = 'Вход выполнен';",
+          "    view.note = 'Bearer JWT · срок действия ' + body.expires_in + ' с';",
+          "} else if (body.username) {",
+          "    view.title = 'Покупатель №' + body.id;",
+          "    view.note = body.username;",
+          "} else {",
+          "    view.status = body.status;",
+          "}",
+          "",
+          "pm.visualizer.set(`",
+          "<style>",
+          "  :root { color-scheme: light dark; --accent:#087568; --line:#dce3e7; --muted:#596875; --warn:#a4460b }",
+          "  @media(prefers-color-scheme:dark) {",
+          "    :root { --accent:#60dfc5; --line:#3b444b; --muted:#abbac5; --warn:#ffba79 }",
+          "  }",
+          "  body { box-sizing:border-box; width:100%; margin:0; padding:10px 18px; font:15px/1.5 system-ui; font-variant-numeric:tabular-nums }",
+          "  header, section { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px }",
+          "  header { margin-bottom:10px }",
+          "  b { font-size:20px }",
+          "  strong { margin-left:auto; font-size:22px; color:var(--accent) }",
+          "  code, i { font:600 13px ui-monospace,monospace; color:var(--accent) }",
+          "  .error code, .error b { color:var(--warn) }",
+          "  table { width:100%; border-collapse:collapse }",
+          "  td, th { padding:6px 0 6px 12px; text-align:right; border-bottom:1px solid var(--line); white-space:nowrap }",
+          "  td:first-child, th:first-child { padding-left:0; text-align:left; white-space:normal; overflow-wrap:anywhere }",
+          "  th, small, footer { font-size:12px; font-weight:500; color:var(--muted) }",
+          "  article { flex:1; min-width:124px; padding-top:6px; border-top:3px solid var(--accent) }",
+          "  article b { display:block; font-size:17px }",
+          "  footer { margin-top:10px; overflow-wrap:anywhere }",
+          "</style>",
+          "<header class=\"{{#if problem}}error{{/if}}\">",
+          "  <code>HTTP {{http}}</code><b>{{title}}</b>",
+          "  {{#if status}}<i>{{status}}</i>{{/if}}",
+          "  {{#if total}}<strong>{{total}}</strong>{{/if}}",
+          "</header>",
+          "{{#if problem}}<div class=\"error\"><code>{{problem}}</code></div>{{/if}}",
+          "{{#if note}}<div>{{note}}</div>{{/if}}",
+          "{{#if columns}}",
+          "<table><thead><tr>{{#each columns}}<th>{{this}}</th>{{/each}}</tr></thead>",
+          "<tbody>{{#each rows}}<tr>{{#each this}}<td>{{this}}</td>{{/each}}</tr>{{/each}}</tbody></table>",
+          "{{/if}}",
+          "{{#if steps}}",
+          "<section>{{#each steps}}<article>",
+          "  <code>{{step}} · {{status}}</code><b>{{label}}</b><small>{{time}}</small>",
+          "</article>{{/each}}</section>",
+          "{{/if}}",
+          "<footer>X-Request-Id · {{requestId}}</footer>`, view);"
+        ]
+      }
+    }
+  ]
+}

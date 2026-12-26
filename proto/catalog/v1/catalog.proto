@@ -1,0 +1,32 @@
+syntax = "proto3";
+
+package catalog.v1;
+
+option go_package = "example.com/order-service/gen/catalog/v1;catalogv1";
+
+service CatalogService {
+  rpc ListProducts(ListProductsRequest) returns (ListProductsResponse);
+  // BatchGetProducts returns the products that exist. Unknown IDs are omitted.
+  rpc BatchGetProducts(BatchGetProductsRequest) returns (BatchGetProductsResponse);
+}
+
+message Product {
+  int64 id = 1;
+  string name = 2;
+  // Price in minor currency units.
+  int64 price = 3;
+}
+
+message ListProductsRequest {}
+
+message ListProductsResponse {
+  repeated Product products = 1;
+}
+
+message BatchGetProductsRequest {
+  repeated int64 ids = 1;
+}
+
+message BatchGetProductsResponse {
+  repeated Product products = 1;
+}

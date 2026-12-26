@@ -1,0 +1,18 @@
+$ go test -race ./...
+ok  	example.com/order-service/internal/auth	4.197s
+ok  	example.com/order-service/internal/cart	2.018s
+ok  	example.com/order-service/internal/catalog	1.802s
+ok  	example.com/order-service/internal/db	1.795s
+ok  	example.com/order-service/internal/gateway	13.583s
+ok  	example.com/order-service/internal/handler	1.988s
+ok  	example.com/order-service/internal/httpx	2.384s
+ok  	example.com/order-service/internal/repository/postgres	4.999s
+ok  	example.com/order-service/internal/server	1.445s
+ok  	example.com/order-service/internal/service	1.299s
+ok  	example.com/order-service/migrations	2.928s
+$ go vet ./...
+ok
+$ go build ./...
+ok
+$ go test -cover ./internal/service/
+ok  	example.com/order-service/internal/service	0.172s	coverage: 100.0% of statements

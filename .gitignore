@@ -1,14 +1,22 @@
-# Binaries
 /bin/
 /order-service
+/api
+/cart
+/catalog
+/gateway
+/migrate
 *.exe
 *.test
 
-# Test and coverage artifacts
 coverage.out
 coverage.html
 
-# Environment and IDE files
 .env
+.DS_Store
 .idea/
 .vscode/
+
+# Локальная копия Postman и настройки рабочего пространства
+/.postman/resources.yaml
+/postman/globals/workspace.globals.yaml
+/postman/collections/Order Service · Демо/

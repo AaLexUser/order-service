@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"math"
 	"strings"
 	"time"
 
@@ -26,30 +27,34 @@ func (s *OrderService) Create(ctx context.Context, input order.CreateOrderInput)
 		if strings.TrimSpace(item.Name) == "" {
 			return order.Order{}, &order.ValidationError{Message: "item name must not be empty"}
 		}
+		if strings.ContainsRune(item.Name, 0) {
+			return order.Order{}, &order.ValidationError{Message: "item name must not contain null characters"}
+		}
 		if item.Quantity <= 0 {
 			return order.Order{}, &order.ValidationError{Message: "item quantity must be greater than zero"}
 		}
 		if item.Price <= 0 {
 			return order.Order{}, &order.ValidationError{Message: "item price must be greater than zero"}
 		}
+		if item.Price > (math.MaxInt64-totalPrice)/int64(item.Quantity) {
+			return order.Order{}, &order.ValidationError{Message: "order total is too large"}
+		}
 		totalPrice += item.Price * int64(item.Quantity)
 	}
 
-	items := make([]order.Item, len(input.Items))
-	copy(items, input.Items)
-
-	now := time.Now().UTC()
+	createdAt := now()
 	newOrder := order.Order{
-		Items:      items,
+		Items:      input.Items,
 		TotalPrice: totalPrice,
 		Status:     order.StatusNew,
-		CreatedAt:  now,
+		CreatedAt:  createdAt,
 		History: []order.StatusChange{
 			{
 				Status:    order.StatusNew,
-				ChangedAt: now,
+				ChangedAt: createdAt,
 			},
 		},
+		IdempotencyKey: input.IdempotencyKey,
 	}
 
 	return s.repository.Create(ctx, newOrder)
@@ -60,14 +65,7 @@ func (s *OrderService) GetByID(ctx context.Context, id int64) (order.Order, erro
 }
 
 func (s *OrderService) List(ctx context.Context) ([]order.Order, error) {
-	orders, err := s.repository.List(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if orders == nil {
-		return []order.Order{}, nil
-	}
-	return orders, nil
+	return s.repository.ListWithoutHistory(ctx)
 }
 
 func (s *OrderService) UpdateStatus(ctx context.Context, id int64, status order.Status) (order.Order, error) {
@@ -84,13 +82,10 @@ func (s *OrderService) UpdateStatus(ctx context.Context, id int64, status order.
 		return order.Order{}, order.ErrInvalidStatusTransition
 	}
 
-	current.Status = status
-	current.History = append(current.History, order.StatusChange{
+	return s.repository.UpdateStatus(ctx, id, current.Status, order.StatusChange{
 		Status:    status,
-		ChangedAt: time.Now().UTC(),
+		ChangedAt: now(),
 	})
-
-	return s.repository.Update(ctx, current)
 }
 
 func (s *OrderService) History(ctx context.Context, id int64) ([]order.StatusChange, error) {
@@ -99,8 +94,11 @@ func (s *OrderService) History(ctx context.Context, id int64) ([]order.StatusCha
 		return nil, err
 	}
 
-	history := make([]order.StatusChange, len(current.History))
-	copy(history, current.History)
+	return current.History, nil
+}
 
-	return history, nil
+// now has the microsecond precision of a PostgreSQL timestamp, so the response to
+// a write and a later read of the same order show the same time.
+func now() time.Time {
+	return time.Now().UTC().Truncate(time.Microsecond)
 }

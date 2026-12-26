@@ -3,118 +3,102 @@ package service_test
 import (
 	"context"
 	"errors"
+	"math"
 	"testing"
 	"time"
 
 	"example.com/order-service/internal/order"
+	"example.com/order-service/internal/repository/memory"
 	"example.com/order-service/internal/service"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-type stubOrderRepository struct {
-	orders    []order.Order
-	nextID    int64
-	createErr error
-	getErr    error
-	listErr   error
-	updateErr error
-	returnNil bool
+type failingRepository struct {
+	err error
 }
 
-func newStubRepo(initial ...order.Order) *stubOrderRepository {
-	r := &stubOrderRepository{orders: append([]order.Order(nil), initial...), nextID: 1}
-	for _, o := range initial {
-		if o.ID >= r.nextID {
-			r.nextID = o.ID + 1
-		}
-	}
-	return r
+func (r failingRepository) Create(context.Context, order.Order) (order.Order, error) {
+	return order.Order{}, r.err
 }
 
-func (r *stubOrderRepository) Create(_ context.Context, value order.Order) (order.Order, error) {
-	if r.createErr != nil {
-		return order.Order{}, r.createErr
-	}
-	value.ID = r.nextID
-	r.nextID++
-	r.orders = append(r.orders, value)
-	return value, nil
+func (r failingRepository) GetByID(context.Context, int64) (order.Order, error) {
+	return order.Order{}, r.err
 }
 
-func (r *stubOrderRepository) GetByID(_ context.Context, id int64) (order.Order, error) {
-	if r.getErr != nil {
-		return order.Order{}, r.getErr
-	}
-	for _, o := range r.orders {
-		if o.ID == id {
-			return o, nil
-		}
-	}
-	return order.Order{}, order.ErrOrderNotFound
+func (r failingRepository) ListWithoutHistory(context.Context) ([]order.Order, error) {
+	return nil, r.err
 }
 
-func (r *stubOrderRepository) List(_ context.Context) ([]order.Order, error) {
-	if r.listErr != nil {
-		return nil, r.listErr
-	}
-	if r.returnNil {
-		return nil, nil
-	}
-	return append([]order.Order{}, r.orders...), nil
+func (r failingRepository) UpdateStatus(context.Context, int64, order.Status, order.StatusChange) (order.Order, error) {
+	return order.Order{}, r.err
 }
 
-func (r *stubOrderRepository) Update(_ context.Context, value order.Order) (order.Order, error) {
-	if r.updateErr != nil {
-		return order.Order{}, r.updateErr
+type racingRepository struct {
+	order.Repository
+	concurrent order.StatusChange
+}
+
+func (r racingRepository) GetByID(ctx context.Context, id int64) (order.Order, error) {
+	read, err := r.Repository.GetByID(ctx, id)
+	if err != nil {
+		return order.Order{}, err
 	}
-	for i := range r.orders {
-		if r.orders[i].ID == value.ID {
-			r.orders[i] = value
-			return value, nil
-		}
+	_, err = r.Repository.UpdateStatus(ctx, id, read.Status, r.concurrent)
+	return read, err
+}
+
+func repositoryWith(t *testing.T, orders ...order.Order) order.Repository {
+	t.Helper()
+	repository := memory.NewOrderRepository()
+	for _, value := range orders {
+		_, err := repository.Create(context.Background(), value)
+		require.NoError(t, err)
 	}
-	return order.Order{}, order.ErrOrderNotFound
+	return repository
 }
 
 func TestOrderServiceCreate(t *testing.T) {
-	repoErr := errors.New("storage failure")
-
 	tests := []struct {
 		name      string
 		items     []order.Item
-		createErr error
 		wantTotal int64
 		wantErr   error
 	}{
-		{"single item", []order.Item{{Name: "Keyboard", Quantity: 1, Price: 500000}}, nil, 500000, nil},
-		{"multiple items total", []order.Item{{Name: "Keyboard", Quantity: 2, Price: 500000}, {Name: "Mouse", Quantity: 3, Price: 120000}}, nil, 1360000, nil},
-		{"nil items", nil, nil, 0, order.ErrInvalidOrder},
-		{"empty items", []order.Item{}, nil, 0, order.ErrInvalidOrder},
-		{"empty name", []order.Item{{Name: "", Quantity: 1, Price: 1000}}, nil, 0, order.ErrInvalidOrder},
-		{"whitespace name", []order.Item{{Name: "   ", Quantity: 1, Price: 1000}}, nil, 0, order.ErrInvalidOrder},
-		{"zero quantity", []order.Item{{Name: "Keyboard", Quantity: 0, Price: 1000}}, nil, 0, order.ErrInvalidOrder},
-		{"negative quantity", []order.Item{{Name: "Keyboard", Quantity: -1, Price: 1000}}, nil, 0, order.ErrInvalidOrder},
-		{"zero price", []order.Item{{Name: "Keyboard", Quantity: 1, Price: 0}}, nil, 0, order.ErrInvalidOrder},
-		{"negative price", []order.Item{{Name: "Keyboard", Quantity: 1, Price: -500}}, nil, 0, order.ErrInvalidOrder},
-		{"repository error", []order.Item{{Name: "Keyboard", Quantity: 1, Price: 500000}}, repoErr, 0, repoErr},
+		{"single item", []order.Item{{Name: "Keyboard", Quantity: 1, Price: 500000}}, 500000, nil},
+		{"multiple items total", []order.Item{{Name: "Keyboard", Quantity: 2, Price: 500000}, {Name: "Mouse", Quantity: 3, Price: 120000}}, 1360000, nil},
+		{"nil items", nil, 0, order.ErrInvalidOrder},
+		{"empty items", []order.Item{}, 0, order.ErrInvalidOrder},
+		{"empty name", []order.Item{{Name: "", Quantity: 1, Price: 1000}}, 0, order.ErrInvalidOrder},
+		{"whitespace name", []order.Item{{Name: "   ", Quantity: 1, Price: 1000}}, 0, order.ErrInvalidOrder},
+		{"zero quantity", []order.Item{{Name: "Keyboard", Quantity: 0, Price: 1000}}, 0, order.ErrInvalidOrder},
+		{"negative quantity", []order.Item{{Name: "Keyboard", Quantity: -1, Price: 1000}}, 0, order.ErrInvalidOrder},
+		{"zero price", []order.Item{{Name: "Keyboard", Quantity: 1, Price: 0}}, 0, order.ErrInvalidOrder},
+		{"negative price", []order.Item{{Name: "Keyboard", Quantity: 1, Price: -500}}, 0, order.ErrInvalidOrder},
+		{"null character in name", []order.Item{{Name: "Key\x00board", Quantity: 1, Price: 1000}}, 0, order.ErrInvalidOrder},
+		{"second item invalid", []order.Item{{Name: "Keyboard", Quantity: 1, Price: 1000}, {Name: "Mouse", Quantity: 0, Price: 1000}}, 0, order.ErrInvalidOrder},
+		{"largest total", []order.Item{{Name: "Keyboard", Quantity: 1, Price: math.MaxInt64}}, math.MaxInt64, nil},
+		{"item total overflow", []order.Item{{Name: "Keyboard", Quantity: 2, Price: math.MaxInt64}}, 0, order.ErrInvalidOrder},
+		{"sum overflow", []order.Item{{Name: "Keyboard", Quantity: 1, Price: math.MaxInt64}, {Name: "Mouse", Quantity: 1, Price: 1}}, 0, order.ErrInvalidOrder},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			repo := newStubRepo()
-			repo.createErr = tc.createErr
-			svc := service.NewOrderService(repo)
+			repository := memory.NewOrderRepository()
+			svc := service.NewOrderService(repository)
 
 			got, err := svc.Create(context.Background(), order.CreateOrderInput{Items: tc.items})
 			if tc.wantErr != nil {
 				require.ErrorIs(t, err, tc.wantErr)
-				assert.Empty(t, repo.orders)
+				stored, err := repository.ListWithoutHistory(context.Background())
+				require.NoError(t, err)
+				assert.Empty(t, stored)
 				return
 			}
 
 			require.NoError(t, err)
 			assert.Equal(t, int64(1), got.ID)
+			assert.Equal(t, tc.items, got.Items)
 			assert.Equal(t, tc.wantTotal, got.TotalPrice)
 			assert.Equal(t, order.StatusNew, got.Status)
 			assert.False(t, got.CreatedAt.IsZero())
@@ -138,7 +122,7 @@ func TestOrderServiceGetByID(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			svc := service.NewOrderService(newStubRepo(existing))
+			svc := service.NewOrderService(repositoryWith(t, existing))
 			got, err := svc.GetByID(context.Background(), tc.id)
 			if tc.wantErr != nil {
 				require.ErrorIs(t, err, tc.wantErr)
@@ -152,37 +136,26 @@ func TestOrderServiceGetByID(t *testing.T) {
 }
 
 func TestOrderServiceList(t *testing.T) {
-	listErr := errors.New("list failed")
-
 	tests := []struct {
-		name      string
-		initial   []order.Order
-		returnNil bool
-		listErr   error
-		wantLen   int
-		wantErr   error
+		name    string
+		initial []order.Order
+		wantIDs []int64
 	}{
-		{"empty list", nil, false, nil, 0, nil},
-		{"nil slice normalized", nil, true, nil, 0, nil},
-		{"multiple orders", []order.Order{{ID: 1}, {ID: 2}}, false, nil, 2, nil},
-		{"repository error", nil, false, listErr, 0, listErr},
+		{"empty list", nil, []int64{}},
+		{"multiple orders", []order.Order{{Status: order.StatusNew}, {Status: order.StatusNew}}, []int64{1, 2}},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			repo := newStubRepo(tc.initial...)
-			repo.returnNil = tc.returnNil
-			repo.listErr = tc.listErr
-			svc := service.NewOrderService(repo)
+			svc := service.NewOrderService(repositoryWith(t, tc.initial...))
 
 			got, err := svc.List(context.Background())
-			if tc.wantErr != nil {
-				require.ErrorIs(t, err, tc.wantErr)
-				return
-			}
 			require.NoError(t, err)
-			require.NotNil(t, got)
-			assert.Len(t, got, tc.wantLen)
+			ids := make([]int64, 0, len(got))
+			for _, listed := range got {
+				ids = append(ids, listed.ID)
+			}
+			assert.Equal(t, tc.wantIDs, ids)
 		})
 	}
 }
@@ -215,15 +188,18 @@ func TestOrderServiceUpdateStatus(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			initial := order.Order{
-				ID:      1,
 				Status:  tc.from,
 				History: []order.StatusChange{{Status: tc.from, ChangedAt: baseTime}},
 			}
-			svc := service.NewOrderService(newStubRepo(initial))
+			svc := service.NewOrderService(repositoryWith(t, initial))
 
 			got, err := svc.UpdateStatus(context.Background(), tc.orderID, tc.to)
 			if tc.wantErr != nil {
 				require.ErrorIs(t, err, tc.wantErr)
+				unchanged, err := svc.GetByID(context.Background(), 1)
+				require.NoError(t, err)
+				assert.Equal(t, tc.from, unchanged.Status)
+				assert.Equal(t, initial.History, unchanged.History)
 				return
 			}
 
@@ -238,7 +214,7 @@ func TestOrderServiceUpdateStatus(t *testing.T) {
 
 func TestOrderServiceHistory(t *testing.T) {
 	ctx := context.Background()
-	svc := service.NewOrderService(newStubRepo())
+	svc := service.NewOrderService(memory.NewOrderRepository())
 
 	created, err := svc.Create(ctx, order.CreateOrderInput{
 		Items: []order.Item{{Name: "Keyboard", Quantity: 1, Price: 500000}},
@@ -261,4 +237,45 @@ func TestOrderServiceHistory(t *testing.T) {
 
 	_, err = svc.History(ctx, 999)
 	require.ErrorIs(t, err, order.ErrOrderNotFound)
+}
+
+func TestOrderServiceUpdateStatusLosesRace(t *testing.T) {
+	repository := repositoryWith(t, order.Order{Status: order.StatusNew})
+	svc := service.NewOrderService(racingRepository{
+		Repository: repository,
+		concurrent: order.StatusChange{Status: order.StatusCancelled},
+	})
+
+	_, err := svc.UpdateStatus(context.Background(), 1, order.StatusProcessing)
+	require.ErrorIs(t, err, order.ErrInvalidStatusTransition)
+
+	stored, err := repository.GetByID(context.Background(), 1)
+	require.NoError(t, err)
+	assert.Equal(t, order.StatusCancelled, stored.Status)
+}
+
+func TestOrderServiceReturnsRepositoryErrors(t *testing.T) {
+	storageErr := errors.New("storage failure")
+	svc := service.NewOrderService(failingRepository{err: storageErr})
+	ctx := context.Background()
+
+	tests := []struct {
+		name string
+		call func() error
+	}{
+		{"create", func() error {
+			_, err := svc.Create(ctx, order.CreateOrderInput{Items: []order.Item{{Name: "Keyboard", Quantity: 1, Price: 1}}})
+			return err
+		}},
+		{"get", func() error { _, err := svc.GetByID(ctx, 1); return err }},
+		{"list", func() error { _, err := svc.List(ctx); return err }},
+		{"update status", func() error { _, err := svc.UpdateStatus(ctx, 1, order.StatusProcessing); return err }},
+		{"history", func() error { _, err := svc.History(ctx, 1); return err }},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			require.ErrorIs(t, tc.call(), storageErr)
+		})
+	}
 }
